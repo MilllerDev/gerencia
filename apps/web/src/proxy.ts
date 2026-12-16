@@ -21,5 +21,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  // Los archivos estáticos de /public (el logo) deben cargar también sin sesión, en el login.
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|logo-plaza.svg).*)"],
 };

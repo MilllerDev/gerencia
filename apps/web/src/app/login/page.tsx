@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LogoPlaza } from "@/components/logo-plaza";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -43,12 +44,18 @@ export default function LoginPage() {
   });
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
-      <div className="grid w-full max-w-4xl gap-6 md:grid-cols-[1fr_1fr]">
-        <Card>
+    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(60rem_28rem_at_50%_-8%,oklch(0.75_0.17_62/0.25),transparent),radial-gradient(40rem_26rem_at_100%_100%,oklch(0.52_0.22_25/0.12),transparent)] p-4 py-10">
+      <div className="w-full max-w-lg space-y-5">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <LogoPlaza className="w-52" />
+          <p className="text-sm text-muted-foreground">Gestión del abastecimiento de tiendas</p>
+        </div>
+
+        <Card className="overflow-hidden pt-0 shadow-lg">
+          <div className="h-1.5 bg-gradient-to-r from-[var(--marca-rojo)] to-[var(--marca-naranja)]" />
           <CardHeader>
-            <CardTitle className="text-xl">Plaza Abastece</CardTitle>
-            <CardDescription>Gestión del abastecimiento de Plaza Autoservicios</CardDescription>
+            <CardTitle className="text-xl">Iniciar sesión</CardTitle>
+            <CardDescription>Ingresa con tu correo y contraseña</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={ingresar} className="space-y-4" noValidate>
@@ -70,14 +77,14 @@ export default function LoginPage() {
           </CardContent>
         </Card>
 
-        <Card className="bg-transparent shadow-none">
+        <Card className="bg-card/70 shadow-none backdrop-blur">
           <CardHeader>
             <CardTitle className="text-base">Cuentas de demostración</CardTitle>
             <CardDescription>
               Datos ficticios. Correo <code>&lt;usuario&gt;@plaza.test</code>, contraseña <code>Plaza2026!</code>
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-1">
+          <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {CUENTAS_DEMO.map(([usuario, rol]) => (
               <button
                 key={usuario}
@@ -86,10 +93,10 @@ export default function LoginPage() {
                   form.setValue("email", `${usuario}@plaza.test`);
                   form.setValue("password", "Plaza2026!");
                 }}
-                className="flex justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                className="rounded-md border px-2.5 py-1.5 text-left transition-colors hover:border-[var(--marca-naranja)] hover:bg-accent hover:text-accent-foreground"
               >
-                <span className="font-mono">{usuario}</span>
-                <span className="text-muted-foreground">{rol}</span>
+                <span className="block font-mono text-sm font-medium">{usuario}</span>
+                <span className="block text-xs text-muted-foreground">{rol}</span>
               </button>
             ))}
           </CardContent>

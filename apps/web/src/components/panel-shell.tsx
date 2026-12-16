@@ -18,6 +18,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { Cargando } from "@/components/comunes";
+import { LogoPlaza } from "@/components/logo-plaza";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -65,9 +66,8 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-sidebar p-3 md:flex">
-        <div className="px-2 py-3">
-          <p className="text-sm font-semibold">Plaza Abastece</p>
-          <p className="text-xs text-muted-foreground">Plaza Autoservicios</p>
+        <div className="border-b px-2 pb-4 pt-2">
+          <LogoPlaza className="w-40" />
         </div>
         <nav className="mt-2 flex flex-1 flex-col gap-0.5">
           {usuario &&
