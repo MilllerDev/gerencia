@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm solo ejecuta scripts de instalación de los paquetes listados aquí.
+allowBuilds:
+  '@prisma/engines': true
+  prisma: true
+  esbuild: true
+  '@scarf/scarf': false
+  sharp: false
+  unrs-resolver: false
+
+minimumReleaseAgeExclude:
+  - '@hookform/resolvers@7.0.19'

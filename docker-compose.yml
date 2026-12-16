@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: plaza-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: plaza
+      POSTGRES_PASSWORD: plaza
+      POSTGRES_DB: plaza_abastece
+    ports:
+      - "5432:5432"
+    volumes:
+      # Desde PostgreSQL 18 la imagen guarda los datos bajo /var/lib/postgresql
+      - plaza-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plaza -d plaza_abastece"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  plaza-db-data:

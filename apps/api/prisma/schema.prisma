@@ -1,0 +1,382 @@
+// Modelo de datos del sistema de abastecimiento de Plaza Autoservicios.
+// Los enums deben coincidir con packages/shared (lo verifica src/common/enums-sync.spec.ts).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum Rol {
+  ADMIN
+  GERENTE
+  COMITE
+  JEFE_CATEGORIAS
+  JEFE_COMPRAS
+  JEFE_CD
+  SUPERVISOR_ZONAL
+  ENCARGADO_TIENDA
+  ALMACENERO
+  AUXILIAR_INVENTARIOS
+}
+
+enum TipoProceso {
+  ESTRATEGICO
+  OPERATIVO
+  APOYO
+}
+
+enum TipoSolicitud {
+  REPOSICION
+  QUIEBRE
+  COMPRA
+  MERMA
+}
+
+enum EstadoSolicitud {
+  BORRADOR
+  ENVIADA
+  OBSERVADA
+  APROBADA
+  RECHAZADA
+  EN_ATENCION
+  ATENDIDA
+  CERRADA
+  ANULADA
+}
+
+enum Prioridad {
+  BAJA
+  MEDIA
+  ALTA
+  URGENTE
+}
+
+enum DecisionAprobacion {
+  APROBAR
+  OBSERVAR
+  RECHAZAR
+}
+
+enum EstadoActividad {
+  PENDIENTE
+  EN_CURSO
+  COMPLETADA
+  VENCIDA
+}
+
+enum MotivoMerma {
+  VENCIMIENTO
+  DANIO
+  ROBO
+  OTRO
+}
+
+enum OrigenDato {
+  SISTEMA
+  HISTORICO
+}
+
+enum EntidadAuditada {
+  SOLICITUD
+  ACTIVIDAD
+  PROCESO
+  USUARIO
+}
+
+// ──────────────── Módulo 1: usuarios y organización ────────────────
+
+model Zona {
+  id           Int       @id @default(autoincrement())
+  nombre       String    @unique
+  tiendas      Tienda[]
+  supervisores Usuario[] @relation("SupervisorZona")
+
+  @@map("zonas")
+}
+
+model Tienda {
+  id          Int         @id @default(autoincrement())
+  codigo      String      @unique
+  nombre      String
+  provincia   String
+  direccion   String?
+  zonaId      Int         @map("zona_id")
+  zona        Zona        @relation(fields: [zonaId], references: [id])
+  encargados  Usuario[]   @relation("EncargadoTienda")
+  solicitudes Solicitud[]
+
+  @@map("tiendas")
+}
+
+model Usuario {
+  id             Int               @id @default(autoincrement())
+  nombre         String
+  email          String            @unique
+  passwordHash   String            @map("password_hash")
+  rol            Rol
+  activo         Boolean           @default(true)
+  tiendaId       Int?              @map("tienda_id")
+  tienda         Tienda?           @relation("EncargadoTienda", fields: [tiendaId], references: [id])
+  zonaId         Int?              @map("zona_id")
+  zona           Zona?             @relation("SupervisorZona", fields: [zonaId], references: [id])
+  ultimoAcceso   DateTime?         @map("ultimo_acceso")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  procesos       Proceso[]
+  solicitudes    Solicitud[]
+  aprobaciones   Aprobacion[]
+  actividades    Actividad[]
+  historial      HistorialEstado[]
+  notificaciones Notificacion[]
+
+  @@map("usuarios")
+}
+
+// ──────────────── Catálogos de abastecimiento ────────────────
+
+model Categoria {
+  id        Int        @id @default(autoincrement())
+  nombre    String     @unique
+  productos Producto[]
+
+  @@map("categorias")
+}
+
+model Producto {
+  id          Int                @id @default(autoincrement())
+  sku         String             @unique
+  nombre      String
+  unidad      String             @default("UND")
+  costo       Decimal            @db.Decimal(12, 2)
+  perecible   Boolean            @default(false)
+  activo      Boolean            @default(true)
+  categoriaId Int                @map("categoria_id")
+  categoria   Categoria          @relation(fields: [categoriaId], references: [id])
+  detalles    DetalleSolicitud[]
+
+  @@map("productos")
+}
+
+model Proveedor {
+  id          Int         @id @default(autoincrement())
+  ruc         String      @unique
+  razonSocial String      @map("razon_social")
+  contacto    String?
+  telefono    String?
+  activo      Boolean     @default(true)
+  solicitudes Solicitud[]
+
+  @@map("proveedores")
+}
+
+// ──────────────── Módulo 2: procesos ────────────────
+
+model Proceso {
+  id          Int                  @id @default(autoincrement())
+  codigo      String               @unique
+  nombre      String
+  tipo        TipoProceso
+  descripcion String?
+  objetivo    String?
+  alcance     String?
+  entradas    String?
+  salidas     String?
+  slaHoras    Int?                 @map("sla_horas")
+  version     Int                  @default(1)
+  activo      Boolean              @default(true)
+  duenoId     Int?                 @map("dueno_id")
+  dueno       Usuario?             @relation(fields: [duenoId], references: [id])
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+  documentos  DocumentoProceso[]
+  plantillas  PlantillaActividad[]
+  solicitudes Solicitud[]
+  actividades Actividad[]
+
+  @@map("procesos")
+}
+
+model DocumentoProceso {
+  id        Int      @id @default(autoincrement())
+  procesoId Int      @map("proceso_id")
+  proceso   Proceso  @relation(fields: [procesoId], references: [id], onDelete: Cascade)
+  nombre    String
+  url       String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("documentos_proceso")
+}
+
+/// Actividades que se generan automáticamente al aprobar una solicitud del proceso.
+model PlantillaActividad {
+  id             Int     @id @default(autoincrement())
+  procesoId      Int     @map("proceso_id")
+  proceso        Proceso @relation(fields: [procesoId], references: [id], onDelete: Cascade)
+  orden          Int
+  nombre         String
+  rolResponsable Rol     @map("rol_responsable")
+  duracionHoras  Int     @map("duracion_horas")
+
+  @@unique([procesoId, orden])
+  @@map("plantillas_actividad")
+}
+
+// ──────────────── Módulos 4 y 5: solicitudes y aprobaciones ────────────────
+
+model Solicitud {
+  id              Int                @id @default(autoincrement())
+  codigo          String             @unique
+  tipo            TipoSolicitud
+  estado          EstadoSolicitud    @default(BORRADOR)
+  prioridad       Prioridad
+  descripcion     String
+  montoEstimado   Decimal            @default(0) @map("monto_estimado") @db.Decimal(12, 2)
+  origen          OrigenDato         @default(SISTEMA)
+  nivelAprobacion Int                @default(0) @map("nivel_aprobacion")
+  vecesObservada  Int                @default(0) @map("veces_observada")
+  procesoId       Int                @map("proceso_id")
+  proceso         Proceso            @relation(fields: [procesoId], references: [id])
+  tiendaId        Int?               @map("tienda_id")
+  tienda          Tienda?            @relation(fields: [tiendaId], references: [id])
+  proveedorId     Int?               @map("proveedor_id")
+  proveedor       Proveedor?         @relation(fields: [proveedorId], references: [id])
+  solicitanteId   Int                @map("solicitante_id")
+  solicitante     Usuario            @relation(fields: [solicitanteId], references: [id])
+  // Marcas de tiempo desnormalizadas: hacen simples y rápidos los KPIs.
+  // El detalle completo de cada cambio queda en historial_estados.
+  createdAt       DateTime           @default(now()) @map("created_at")
+  enviadaAt       DateTime?          @map("enviada_at")
+  decididaAt      DateTime?          @map("decidida_at")
+  atendidaAt      DateTime?          @map("atendida_at")
+  cerradaAt       DateTime?          @map("cerrada_at")
+  fechaLimite     DateTime?          @map("fecha_limite")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+  detalles        DetalleSolicitud[]
+  aprobaciones    Aprobacion[]
+  actividades     Actividad[]
+
+  @@index([estado])
+  @@index([tipo, enviadaAt])
+  @@index([tiendaId])
+  @@map("solicitudes")
+}
+
+model DetalleSolicitud {
+  id                 Int          @id @default(autoincrement())
+  solicitudId        Int          @map("solicitud_id")
+  solicitud          Solicitud    @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  productoId         Int          @map("producto_id")
+  producto           Producto     @relation(fields: [productoId], references: [id])
+  cantidadSolicitada Decimal      @map("cantidad_solicitada") @db.Decimal(12, 2)
+  cantidadAtendida   Decimal      @default(0) @map("cantidad_atendida") @db.Decimal(12, 2)
+  costoUnitario      Decimal      @map("costo_unitario") @db.Decimal(12, 2)
+  motivo             MotivoMerma?
+
+  @@map("detalles_solicitud")
+}
+
+model Aprobacion {
+  id           Int                 @id @default(autoincrement())
+  solicitudId  Int                 @map("solicitud_id")
+  solicitud    Solicitud           @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  nivel        Int
+  rolRequerido Rol                 @map("rol_requerido")
+  aprobadorId  Int?                @map("aprobador_id")
+  aprobador    Usuario?            @relation(fields: [aprobadorId], references: [id])
+  decision     DecisionAprobacion?
+  comentario   String?
+  decididaAt   DateTime?           @map("decidida_at")
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  @@index([rolRequerido, decision])
+  @@map("aprobaciones")
+}
+
+// ──────────────── Módulo 3: actividades ────────────────
+
+model Actividad {
+  id              Int             @id @default(autoincrement())
+  titulo          String
+  descripcion     String?
+  estado          EstadoActividad @default(PENDIENTE)
+  origen          OrigenDato      @default(SISTEMA)
+  procesoId       Int             @map("proceso_id")
+  proceso         Proceso         @relation(fields: [procesoId], references: [id])
+  solicitudId     Int?            @map("solicitud_id")
+  solicitud       Solicitud?      @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  responsableId   Int             @map("responsable_id")
+  responsable     Usuario         @relation(fields: [responsableId], references: [id])
+  fechaInicioPlan DateTime        @map("fecha_inicio_plan")
+  fechaFinPlan    DateTime        @map("fecha_fin_plan")
+  fechaInicioReal DateTime?       @map("fecha_inicio_real")
+  fechaFinReal    DateTime?       @map("fecha_fin_real")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  @@index([responsableId, estado])
+  @@map("actividades")
+}
+
+// ──────────────── Auditoría: base de todos los tiempos ────────────────
+
+model HistorialEstado {
+  id             Int             @id @default(autoincrement())
+  entidad        EntidadAuditada
+  entidadId      Int             @map("entidad_id")
+  accion         String
+  estadoAnterior String?         @map("estado_anterior")
+  estadoNuevo    String?         @map("estado_nuevo")
+  comentario     String?
+  usuarioId      Int?            @map("usuario_id")
+  usuario        Usuario?        @relation(fields: [usuarioId], references: [id])
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  @@index([entidad, entidadId])
+  @@map("historial_estados")
+}
+
+// ──────────────── Módulo 6: indicadores ────────────────
+
+model Medicion {
+  id            Int      @id @default(autoincrement())
+  /// Código del KPI definido en packages/shared/src/kpis.ts
+  kpi           String
+  periodoInicio DateTime @map("periodo_inicio")
+  periodoFin    DateTime @map("periodo_fin")
+  valor         Decimal? @db.Decimal(14, 4)
+  tiendaId      Int?     @map("tienda_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([kpi, periodoInicio, periodoFin, tiendaId])
+  @@map("mediciones")
+}
+
+// ──────────────── Configuración y notificaciones ────────────────
+
+model Configuracion {
+  clave       String  @id
+  valor       String
+  descripcion String?
+
+  @@map("configuracion")
+}
+
+model Notificacion {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int      @map("usuario_id")
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  titulo    String
+  mensaje   String
+  url       String?
+  leida     Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([usuarioId, leida])
+  @@map("notificaciones")
+}
