@@ -1,8 +1,30 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { DocumentBuilder, SwaggerModule, type StandardSchemaConverter } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import { z } from 'zod';
 import { AppModule } from './app.module.js';
+
+/**
+ * Swagger no sabe representar `z.coerce.date()` en JSON Schema y hacía fallar todo el documento
+ * (HTTP 500 en /api/docs-json). Aquí las fechas se documentan como `date-time` y cualquier otro
+ * tipo sin equivalente se muestra como libre, en lugar de romper la documentación.
+ */
+const convertirZodAOpenApi: StandardSchemaConverter = (schema, { schemaType }) => {
+  if (!(schema && typeof schema === 'object' && '_zod' in schema)) return undefined;
+  const { $schema: _omitido, ...json } = z.toJSONSchema(schema as z.ZodType, {
+    target: 'openapi-3.0',
+    io: schemaType,
+    unrepresentable: 'any',
+    override: ({ zodSchema, jsonSchema }) => {
+      if (zodSchema._zod.def.type === 'date') {
+        jsonSchema.type = 'string';
+        jsonSchema.format = 'date-time';
+      }
+    },
+  });
+  return { schema: json };
+};
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -21,7 +43,9 @@ async function bootstrap() {
     .setVersion('0.1.0')
     .addCookieAuth('plaza_sesion')
     .build();
-  SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, swagger));
+  SwaggerModule.setup('api/docs', app, () =>
+    SwaggerModule.createDocument(app, swagger, { standardSchemaConverter: convertirZodAOpenApi }),
+  );
 
   const puerto = Number(process.env.PORT ?? 4000);
   await app.listen(puerto);
